@@ -28,4 +28,54 @@ jobs:
           d = tomllib.load(open("pyproject.toml", "rb"))
           deps = d.get("project", {}).get("dependencies") or list(
               d.get("tool", {}).get("poetry", {}).get("dependencies", {}))
-          names = [re.split(r"[\s
+          names = [re.split(r"[\s<>=!~;\[(]", x)[0] for x in deps]
+          skip = {"python", "pygame", "pygame-ce", "pyinstaller"}
+          req = ["python3", "pygame-ce"] + [n for n in names if n.lower() not in skip]
+          print("Dependencias:", req)
+
+          # teclado del movil al tocar un cuadro de texto
+          os.rename("main.py", "game_main.py")
+          open("main.py", "w").write('''import pygame
+          from pygame_gui.elements import UITextEntryLine
+
+          _focus, _unfocus = UITextEntryLine.focus, UITextEntryLine.unfocus
+
+          def focus(self):
+              _focus(self)
+              pygame.key.start_text_input()
+
+          def unfocus(self):
+              _unfocus(self)
+              pygame.key.stop_text_input()
+
+          UITextEntryLine.focus, UITextEntryLine.unfocus = focus, unfocus
+          import game_main
+          ''')
+
+          open("buildozer.spec", "w").write(f"""[app]
+          title = ClanGen development
+          package.name = clangendev
+          package.domain = org.fanport
+          source.dir = .
+          source.include_exts = py,png,jpg,json,ini,txt,ttf,otf,ogg,mp3,wav,toml,csv
+          source.exclude_dirs = .github,.git,tests,bin,.buildozer
+          version = 0.1
+          requirements = {",".join(req)}
+          icon.filename = resources/images/icon.png
+          orientation = landscape
+          fullscreen = 1
+          android.archs = arm64-v8a
+          android.accept_sdk_license = True
+          p4a.branch = develop
+
+          [buildozer]
+          log_level = 2
+          """)
+          PY
+          python /tmp/adaptar.py
+      - name: Compilar
+        run: buildozer -v android debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClanGen-development-APK
+          path: bin/*.apk
