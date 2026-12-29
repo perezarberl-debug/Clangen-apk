@@ -24,14 +24,20 @@ jobs:
       - name: Adaptar para Android
         run: |
           cat > /tmp/adaptar.py <<'PY'
-          import os, re, tomllib
+          import os, re, subprocess, tomllib
           d = tomllib.load(open("pyproject.toml", "rb"))
           deps = d.get("project", {}).get("dependencies") or list(
               d.get("tool", {}).get("poetry", {}).get("dependencies", {}))
-          names = [re.split(r"[\s<>=!~;\[(]", x)[0] for x in deps]
-          skip = {"python", "pygame", "pygame-ce", "pyinstaller"}
-          req = ["python3", "pygame-ce"] + [n for n in names if n.lower() not in skip]
-          print("Dependencias:", req)
+          spec = {}
+          for x in deps:
+              n = re.split(r"[\s<>=!~;\[(]", x)[0]
+              spec[n.lower().replace("_", "-")] = x if "==" in x else n
+          # librerias de Python puro: se copian dentro de la app
+          libs = [spec.get("pygame-gui", "pygame_gui"), "python-i18n", "platformdirs",
+                  "requests", "urllib3", "idna", "certifi", "charset-normalizer",
+                  "strenum", "tomli", "pgpy", "pyasn1", "standard-imghdr"]
+          subprocess.run(["pip", "install", "--no-deps", "--target", ".", *libs], check=True)
+          req = ["python3", "pygame-ce", "cryptography", "ujson"]
 
           # teclado del movil al tocar un cuadro de texto
           os.rename("main.py", "game_main.py")
@@ -57,8 +63,8 @@ jobs:
           package.name = clangendev
           package.domain = org.fanport
           source.dir = .
-          source.include_exts = py,png,jpg,json,ini,txt,ttf,otf,ogg,mp3,wav,toml,csv
-          source.exclude_dirs = .github,.git,tests,bin,.buildozer
+          source.include_exts = py,png,jpg,json,ini,txt,pem,ttf,otf,ogg,mp3,wav,toml,csv
+          source.exclude_dirs = .github,.git,tests,bin,.buildozer,p4a-recipes
           version = 0.1
           requirements = {",".join(req)}
           icon.filename = resources/images/icon.png
@@ -67,12 +73,31 @@ jobs:
           android.archs = arm64-v8a
           android.accept_sdk_license = True
           p4a.branch = develop
+          p4a.local_recipes = ./p4a-recipes
 
           [buildozer]
           log_level = 2
           """)
           PY
           python /tmp/adaptar.py
+          # receta para compilar pygame-ce
+          mkdir -p p4a-recipes/pygame-ce
+          cat > p4a-recipes/pygame-ce/__init__.py <<'RECETA'
+          from pythonforandroid.recipes.pygame import recipe as base
+
+
+          class PygameCE(type(base)):
+              name = "pygame-ce"
+              version = "2.5.6"
+              url = "https://github.com/pygame-community/pygame-ce/archive/refs/tags/{version}.tar.gz"
+              site_packages_name = "pygame"
+              patches = []
+              md5sum = None
+              sha512sum = None
+
+
+          recipe = PygameCE()
+          RECETA
       - name: Compilar
         run: |
           # primera pasada: solo descarga el SDK (puede fallar)
