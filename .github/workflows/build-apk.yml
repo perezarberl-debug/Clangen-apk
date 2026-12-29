@@ -74,7 +74,13 @@ jobs:
           PY
           python /tmp/adaptar.py
       - name: Compilar
-        run: yes | buildozer -v android debug
+        run: |
+          # primera pasada: solo descarga el SDK (puede fallar)
+          yes | buildozer -v android debug || true
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;35.0.0"
+          test -x "$SDK/build-tools/35.0.0/aidl"
+          yes | buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with:
           name: ClanGen-development-APK
