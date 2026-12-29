@@ -74,7 +74,7 @@ jobs:
           PY
           python /tmp/adaptar.py
       - name: Compilar
-        run: buildozer -v android debug
+        run: yes | buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with:
           name: ClanGen-development-APK
