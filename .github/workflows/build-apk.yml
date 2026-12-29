@@ -1,0 +1,31 @@
+name: ClanGen APK
+on: workflow_dispatch
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ClanGenOfficial/clangen
+          ref: 6bb053115164a49c99af99d04d8028279face33f
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Herramientas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool libtool-bin pkg-config zlib1g-dev libncurses-dev libffi-dev libssl-dev cmake unzip zip
+          pip install buildozer "cython<3.1" setuptools
+      - name: Adaptar para Android
+        run: |
+          cat > /tmp/adaptar.py <<'PY'
+          import os, re, tomllib
+          d = tomllib.load(open("pyproject.toml", "rb"))
+          deps = d.get("project", {}).get("dependencies") or list(
+              d.get("tool", {}).get("poetry", {}).get("dependencies", {}))
+          names = [re.split(r"[\s
