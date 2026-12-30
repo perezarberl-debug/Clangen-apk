@@ -83,6 +83,8 @@ jobs:
           # receta para compilar pygame-ce
           mkdir -p p4a-recipes/pygame-ce
           cat > p4a-recipes/pygame-ce/__init__.py <<'RECETA'
+          import sh
+          from pythonforandroid.logger import shprint
           from pythonforandroid.recipes.pygame import recipe as base
 
 
@@ -94,6 +96,12 @@ jobs:
               patches = []
               md5sum = None
               sha512sum = None
+
+              def build_compiled_components(self, arch):
+                  # pygame-ce necesita Cython en el Python que compila
+                  shprint(sh.Command(self.hostpython_location), "-m", "pip",
+                          "install", "Cython>=3.1,<3.3", "setuptools")
+                  super().build_compiled_components(arch)
 
 
           recipe = PygameCE()
