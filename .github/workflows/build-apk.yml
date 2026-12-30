@@ -75,6 +75,11 @@ jobs:
           def informar(texto):
               # abre el menu Compartir de Android con el error
               print(texto)
+              import os, shutil
+              d = "resources/images"
+              n = len(os.listdir(d)) if os.path.isdir(d) else -1
+              libre = shutil.disk_usage(".").free // 1000000
+              texto += chr(10) + "imagenes: %d, libre: %d MB" % (n, libre)
               from jnius import autoclass, cast
               Intent = autoclass("android.content.Intent")
               String = autoclass("java.lang.String")
@@ -117,7 +122,7 @@ jobs:
           package.domain = org.fanport
           source.dir = .
           source.include_exts = py,png,jpg,json,ini,txt,pem,ttf,otf,ogg,mp3,wav,toml,csv
-          source.exclude_dirs = .github,.git,tests,bin,.buildozer,p4a-recipes
+          source.exclude_dirs = .github,.git,tests,docs,bin,.buildozer,p4a-recipes
           version = 0.1
           requirements = {",".join(req)}
           icon.filename = resources/images/icon.png
@@ -212,6 +217,17 @@ jobs:
           yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;35.0.0"
           test -x "$SDK/build-tools/35.0.0/aidl"
           yes | buildozer -v android debug
+      - name: Comprobar imagenes
+        run: |
+          python3 - <<'CHK'
+          import glob, io, tarfile, zipfile
+          apk = zipfile.ZipFile(glob.glob("bin/*.apk")[0])
+          tar = tarfile.open(fileobj=io.BytesIO(apk.read("assets/private.tar")))
+          names = [n.lstrip("./") for n in tar.getnames()]
+          imgs = [n for n in names if n.startswith("resources/images/")]
+          print("imagenes en la APK:", len(imgs))
+          assert "resources/images/cursor.png" in names, "cursor.png no entro en la APK"
+          CHK
       - uses: actions/upload-artifact@v4
         with:
           name: ClanGen-development-APK
