@@ -37,25 +37,52 @@ jobs:
                   "requests", "urllib3", "idna", "certifi", "charset-normalizer",
                   "strenum", "tomli", "pgpy", "pyasn1", "standard-imghdr"]
           subprocess.run(["pip", "install", "--no-deps", "--target", ".", *libs], check=True)
-          req = ["python3", "pygame-ce", "cryptography", "ujson"]
+          req = ["python3", "pygame-ce", "cryptography", "ujson", "pyjnius"]
 
           # teclado del movil al tocar un cuadro de texto
           os.rename("main.py", "game_main.py")
-          open("main.py", "w").write('''import pygame
-          from pygame_gui.elements import UITextEntryLine
+          open("main.py", "w").write('''import runpy
+          import sys
+          import traceback
 
-          _focus, _unfocus = UITextEntryLine.focus, UITextEntryLine.unfocus
 
-          def focus(self):
-              _focus(self)
-              pygame.key.start_text_input()
+          def informar(texto):
+              # abre el menu Compartir de Android con el error
+              print(texto)
+              from jnius import autoclass, cast
+              Intent = autoclass("android.content.Intent")
+              String = autoclass("java.lang.String")
+              activity = autoclass("org.kivy.android.PythonActivity").mActivity
+              send = Intent(Intent.ACTION_SEND)
+              send.setType("text/plain")
+              send.putExtra(Intent.EXTRA_TEXT, cast("java.lang.CharSequence", String(texto[-6000:])))
+              title = cast("java.lang.CharSequence", String("Error de ClanGen"))
+              activity.startActivity(Intent.createChooser(send, title))
+              import time
+              time.sleep(120)
 
-          def unfocus(self):
-              _unfocus(self)
-              pygame.key.stop_text_input()
 
-          UITextEntryLine.focus, UITextEntryLine.unfocus = focus, unfocus
-          import game_main
+          try:
+              import pygame
+              from pygame_gui.elements import UITextEntryLine
+
+              _focus, _unfocus = UITextEntryLine.focus, UITextEntryLine.unfocus
+
+              def focus(self):
+                  _focus(self)
+                  pygame.key.start_text_input()
+
+              def unfocus(self):
+                  _unfocus(self)
+                  pygame.key.stop_text_input()
+
+              UITextEntryLine.focus, UITextEntryLine.unfocus = focus, unfocus
+              runpy.run_module("game_main", run_name="__main__", alter_sys=True)
+          except SystemExit as e:
+              if e.code not in (None, 0):
+                  informar("El juego se cerro con codigo: " + str(e.code))
+          except BaseException:
+              informar(sys.version + chr(10) + traceback.format_exc())
           ''')
 
           open("buildozer.spec", "w").write(f"""[app]
