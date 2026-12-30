@@ -125,6 +125,7 @@ jobs:
               patches = []
               md5sum = None
               sha512sum = None
+              depends = [*type(base).depends, "freetype"]
 
               def install_python_package(self, arch, *args, **kwargs):
                   # "pip install ." usa meson y falla: se copia lo ya compilado
@@ -140,7 +141,7 @@ jobs:
                       out.parent.mkdir(parents=True, exist_ok=True)
                       shutil.copy2(f, out)
                   names = {f.name.split(".")[0] for f in libs}
-                  for need in ("base", "display", "font", "image", "mixer", "event"):
+                  for need in ("base", "display", "font", "image", "mixer", "event", "_freetype"):
                       assert need in names, f"falta el modulo {need}"
                   v = dst / "version.py"
                   if not v.exists():
@@ -152,10 +153,26 @@ jobs:
                           "__all__ = ['SDL', 'ver', 'vernum', 'rev']", ""]))
                   print("pygame-ce instalado:", len(libs), "modulos")
 
+              def activar_freetype(self, arch):
+                  # pygame_gui necesita pygame._freetype, que Android no trae activado
+                  src = pathlib.Path(self.get_build_dir(arch.arch))
+                  ft = pathlib.Path(self.get_recipe("freetype", self.ctx).get_build_dir(arch.arch))
+                  lib = next(ft.rglob("libfreetype.so"))
+                  lines = (src / "Setup").read_text().splitlines()
+                  font = next(l for l in lines if l.split()[:1] == ["font"])
+                  flags = [t for t in font.split()[1:] if t.startswith(("$(", "-"))]
+                  files = ["src_c/_freetype.c"] + sorted(
+                      str(f.relative_to(src)) for f in (src / "src_c/freetype").glob("*.c"))
+                  new = ["_freetype", *files, *flags,
+                         f"-I{ft / 'include'}", f"-L{lib.parent}", "-lfreetype"]
+                  lines = [l for l in lines if l.split()[:1] != ["_freetype"]]
+                  (src / "Setup").write_text("\n".join(lines + [" ".join(new), ""]))
+
               def build_compiled_components(self, arch):
                   # pygame-ce necesita Cython en el Python que compila
                   shprint(sh.Command(self.hostpython_location), "-m", "pip",
                           "install", "Cython>=3.1,<3.3", "setuptools")
+                  self.activar_freetype(arch)
                   super().build_compiled_components(arch)
 
 
