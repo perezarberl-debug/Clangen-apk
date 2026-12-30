@@ -163,7 +163,7 @@ jobs:
                   flags = [t for t in font.split()[1:] if t.startswith(("$(", "-"))]
                   files = ["src_c/_freetype.c"] + sorted(
                       str(f.relative_to(src)) for f in (src / "src_c/freetype").glob("*.c"))
-                  new = ["_freetype", *files, *flags,
+                  new = ["_freetype", *files, *flags, "-Isrc_c", "-Isrc_c/freetype",
                          f"-I{ft / 'include'}", f"-L{lib.parent}", "-lfreetype"]
                   lines = [l for l in lines if l.split()[:1] != ["_freetype"]]
                   (src / "Setup").write_text("\n".join(lines + [" ".join(new), ""]))
