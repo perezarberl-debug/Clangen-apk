@@ -37,7 +37,33 @@ jobs:
                   "requests", "urllib3", "idna", "certifi", "charset-normalizer",
                   "strenum", "tomli", "pgpy", "pyasn1", "standard-imghdr"]
           subprocess.run(["pip", "install", "--no-deps", "--target", ".", *libs], check=True)
-          req = ["python3", "pygame-ce", "cryptography", "ujson", "pyjnius"]
+          req = ["python3", "pygame-ce", "cryptography", "pyjnius"]
+
+          # ujson compilado no carga en Android: version con el json de Python
+          open("ujson.py", "w").write("""import json
+
+          JSONDecodeError = json.JSONDecodeError
+          _OK = ("indent", "ensure_ascii", "sort_keys", "default", "allow_nan")
+
+          def loads(s, **kwargs):
+              return json.loads(s)
+
+          def load(f, **kwargs):
+              return json.loads(f.read())
+
+          def dumps(obj, **kwargs):
+              opts = {k: v for k, v in kwargs.items() if k in _OK}
+              if not opts.get("indent"):
+                  opts["indent"] = None
+                  opts["separators"] = (",", ":")
+              return json.dumps(obj, **opts)
+
+          def dump(obj, f, **kwargs):
+              f.write(dumps(obj, **kwargs))
+
+          encode = dumps
+          decode = loads
+          """)
 
           # teclado del movil al tocar un cuadro de texto
           os.rename("main.py", "game_main.py")
