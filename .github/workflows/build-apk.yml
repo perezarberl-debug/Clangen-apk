@@ -83,6 +83,8 @@ jobs:
           # receta para compilar pygame-ce
           mkdir -p p4a-recipes/pygame-ce
           cat > p4a-recipes/pygame-ce/__init__.py <<'RECETA'
+          import pathlib
+          import shutil
           import sh
           from pythonforandroid.logger import shprint
           from pythonforandroid.recipes.pygame import recipe as base
@@ -96,6 +98,32 @@ jobs:
               patches = []
               md5sum = None
               sha512sum = None
+
+              def install_python_package(self, arch, *args, **kwargs):
+                  # "pip install ." usa meson y falla: se copia lo ya compilado
+                  src = pathlib.Path(self.get_build_dir(arch.arch))
+                  dst = pathlib.Path(self.ctx.get_python_install_dir(arch.arch)) / "pygame"
+                  shutil.copytree(src / "src_py", dst, dirs_exist_ok=True)
+                  libs = [f for d in src.glob("build/lib*/pygame") for f in d.rglob("*.so")]
+                  for f in libs:
+                      head = f.read_bytes()[:20]
+                      assert int.from_bytes(head[18:20], "little") == 183, f"{f} no es ARM64"
+                      rel = f.relative_to(next(a for a in f.parents if a.name == "pygame"))
+                      out = dst / rel.parent / (f.name.split(".")[0] + ".so")
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(f, out)
+                  names = {f.name.split(".")[0] for f in libs}
+                  for need in ("base", "display", "font", "image", "mixer", "event"):
+                      assert need in names, f"falta el modulo {need}"
+                  v = dst / "version.py"
+                  if not v.exists():
+                      v.write_text("\n".join([
+                          "from collections import namedtuple",
+                          "V = namedtuple('V', 'major minor patch')",
+                          "ver = '2.5.6'", "vernum = V(2, 5, 6)", "rev = ''",
+                          "SDL = V(2, 28, 0)", "IS_CE = True",
+                          "__all__ = ['SDL', 'ver', 'vernum', 'rev']", ""]))
+                  print("pygame-ce instalado:", len(libs), "modulos")
 
               def build_compiled_components(self, arch):
                   # pygame-ce necesita Cython en el Python que compila
